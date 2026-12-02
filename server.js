@@ -5,7 +5,7 @@ const router = jsonServer.router('db.json');
 const middlewares = jsonServer.defaults();
 
 const SECRET = 'mini-crm-secret-2024';
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 server.use(middlewares);
 server.use(jsonServer.bodyParser);
