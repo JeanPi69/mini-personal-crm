@@ -65,6 +65,9 @@ jobs:
           script: |
             cd /var/www/mini-crm-server
             npm ci --omit=dev
+            # The JWT secret is generated once on the server and kept out of the repo.
+            [ -s .env ] || (umask 077 && echo "JWT_SECRET=$(openssl rand -hex 32)" > .env)
+            set -a; . ./.env; set +a
             pm2 delete mini-crm-server || true
             PORT=4000 pm2 start server.js --name mini-crm-server
             pm2 save

@@ -1,10 +1,16 @@
+const crypto = require('crypto');
 const jsonServer = require('json-server');
 const jwt = require('jsonwebtoken');
 const server = jsonServer.create();
 const router = jsonServer.router('db.json');
 const middlewares = jsonServer.defaults();
 
-const SECRET = 'mini-crm-secret-2024';
+// The signing secret comes from the environment so it never lives in the repo.
+// Without it (local dev) a random one is used, so tokens stop working on restart.
+const SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
+if (!process.env.JWT_SECRET) {
+  console.warn('JWT_SECRET is not set; using a random secret (tokens are invalidated on restart).');
+}
 const PORT = process.env.PORT || 3000;
 
 server.use(middlewares);
