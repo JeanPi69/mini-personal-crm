@@ -46,6 +46,13 @@ npm test           # Run unit tests
 npm run build      # Production build
 ```
 
+### Environment variables
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `PORT` | `3000` | Port of the API server |
+| `JWT_SECRET` | random per start | Secret used to sign login tokens. Without it, a random one is generated and tokens stop working when the server restarts. The deploy creates one on the server in `.env` the first time. |
+
 ## Project Structure
 
 ```

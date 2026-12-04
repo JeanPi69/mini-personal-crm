@@ -1,8 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient, HttpRequest, HttpHandlerFn, HttpResponse } from '@angular/common/http';
+import {
+  provideHttpClient,
+  HttpErrorResponse,
+  HttpRequest,
+  HttpHandlerFn,
+  HttpResponse,
+} from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { authInterceptor } from './auth.interceptor';
 import { AuthService } from '../services/auth.service';
 
@@ -53,5 +59,52 @@ describe('authInterceptor', () => {
     const req = new HttpRequest('GET', '/api/deals');
     const result = runInterceptor(req, 'tok');
     expect(result?.url).toBe('/api/deals');
+  });
+
+  describe('on error responses', () => {
+    const runWithError = (req: HttpRequest<unknown>, token: string | null, status: number) => {
+      const logout = jasmine.createSpy('logout');
+      TestBed.overrideProvider(AuthService, { useValue: { getToken: () => token, logout } });
+      const error = new HttpErrorResponse({ status, url: req.url });
+      const mockNext: HttpHandlerFn = () => throwError(() => error);
+
+      let received: unknown;
+      TestBed.runInInjectionContext(() =>
+        authInterceptor(req, mockNext).subscribe({ error: (e) => (received = e) })
+      );
+      return { logout, received, error };
+    };
+
+    it('should log out when an authenticated /api request returns 401', () => {
+      const { logout, received, error } = runWithError(
+        new HttpRequest('GET', '/api/contacts'),
+        'expired',
+        401
+      );
+      expect(logout).toHaveBeenCalledTimes(1);
+      expect(received).toBe(error);
+    });
+
+    it('should NOT log out when the login request returns 401', () => {
+      const req = new HttpRequest('POST', '/api/auth/login', { email: 'a', password: 'b' });
+      const { logout, received, error } = runWithError(req, 'old', 401);
+      expect(logout).not.toHaveBeenCalled();
+      expect(received).toBe(error);
+    });
+
+    it('should NOT log out on 401 when no token was sent', () => {
+      const { logout } = runWithError(new HttpRequest('GET', '/api/contacts'), null, 401);
+      expect(logout).not.toHaveBeenCalled();
+    });
+
+    it('should NOT log out on other error statuses', () => {
+      const { logout, received, error } = runWithError(
+        new HttpRequest('GET', '/api/contacts'),
+        'tok',
+        500
+      );
+      expect(logout).not.toHaveBeenCalled();
+      expect(received).toBe(error);
+    });
   });
 });
