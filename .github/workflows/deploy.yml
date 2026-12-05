@@ -69,5 +69,5 @@ jobs:
             [ -s .env ] || (umask 077 && echo "JWT_SECRET=$(openssl rand -hex 32)" > .env)
             set -a; . ./.env; set +a
             pm2 delete mini-crm-server || true
-            PORT=4000 pm2 start server.js --name mini-crm-server
+            HOST=127.0.0.1 PORT=4000 pm2 start server.js --name mini-crm-server
             pm2 save

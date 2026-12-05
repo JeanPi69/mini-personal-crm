@@ -51,6 +51,7 @@ npm run build      # Production build
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `PORT` | `3000` | Port of the API server |
+| `HOST` | all interfaces | Address the API server listens on. The deploy uses `127.0.0.1` so only nginx can reach it. |
 | `JWT_SECRET` | random per start | Secret used to sign login tokens. Without it, a random one is generated and tokens stop working when the server restarts. The deploy creates one on the server in `.env` the first time. |
 
 ## Project Structure

@@ -12,6 +12,8 @@ if (!process.env.JWT_SECRET) {
   console.warn('JWT_SECRET is not set; using a random secret (tokens are invalidated on restart).');
 }
 const PORT = process.env.PORT || 3000;
+// Without HOST it listens on every interface; the deploy sets 127.0.0.1 so only nginx reaches it.
+const HOST = process.env.HOST;
 
 server.use(middlewares);
 server.use(jsonServer.bodyParser);
@@ -116,7 +118,7 @@ server.delete('/api/:resource/:id', (req, res) => {
 // Mount json-server router at /api
 server.use('/api', router);
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   console.log(`\n🚀  JSON Server running at http://localhost:${PORT}`);
   console.log(`   Endpoints: /api/contacts  /api/deals  /api/tasks  /api/notes  /api/users`);
   console.log(`   Auth:      POST /api/auth/login\n`);
