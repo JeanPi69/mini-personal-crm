@@ -122,6 +122,11 @@ export class UserFormComponent implements OnInit {
       this.loading.set(true);
       this.usersService.getById(editId).subscribe({
         next: (user) => {
+          if (user.isProtected) {
+            this.toast.error('Demo users cannot be edited.');
+            this.router.navigate(['/admin/users']);
+            return;
+          }
           const initials = user.name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
           this.form.patchValue({ ...user, avatar: user.avatar || initials, password: '' });
           this.loading.set(false);
@@ -154,12 +159,12 @@ export class UserFormComponent implements OnInit {
       raw.avatar = raw.name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2);
     }
 
-    // Don't send empty password on edit
-    const data = editId && !raw.password ? { ...raw, password: '' } : raw;
+    // On edit, leave a blank password out so the current one is kept
+    const { password, ...fields } = raw;
 
     const request = editId
-      ? this.usersService.update(editId, data)
-      : this.usersService.create(data);
+      ? this.usersService.update(editId, password ? raw : fields)
+      : this.usersService.create(raw);
 
     request.subscribe({
       next: () => {

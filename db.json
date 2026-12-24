@@ -4,7 +4,8 @@
       "id": "1",
       "name": "Admin User",
       "email": "admin@crm.com",
-      "password": "admin123",
+      "password": "scrypt$17300568aa61c470b978cf4d9026b220$cc6c41acc41d883fe90f7b0e1c20bdf1c7b9c9c689088f990f650dfcd0f7026c",
+      "isProtected": true,
       "role": "admin",
       "avatar": "AU",
       "createdAt": "2024-01-01T00:00:00.000Z"
@@ -12,7 +13,8 @@
     {
       "name": "Regular User",
       "email": "user@crm.com",
-      "password": "user123",
+      "password": "scrypt$1fd25f021f64f953d247623e8f822412$2e272f79000b1be6d2d51425450f8162fdaf62c91cc94b51f0c4fb97afe7c95a",
+      "isProtected": true,
       "role": "user",
       "avatar": "RU",
       "createdAt": "2026-04-24T03:44:25.503Z",

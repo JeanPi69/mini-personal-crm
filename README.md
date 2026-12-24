@@ -43,6 +43,7 @@ The app will be available at `http://localhost:4200` and the API at `http://loca
 npm start          # Angular dev server only
 npm run server     # json-server API only
 npm test           # Run unit tests
+npm run test:server # Run the API tests
 npm run build      # Production build
 ```
 
@@ -53,6 +54,10 @@ npm run build      # Production build
 | `PORT` | `3000` | Port of the API server |
 | `HOST` | all interfaces | Address the API server listens on. The deploy uses `127.0.0.1` so only nginx can reach it. |
 | `JWT_SECRET` | random per start | Secret used to sign login tokens. Without it, a random one is generated and tokens stop working when the server restarts. The deploy creates one on the server in `.env` the first time. |
+
+### Demo users
+
+The login page offers two public demo users (admin and user). They are marked with `isProtected` in `db.json`, so the API refuses to change or delete them; admins can still manage any other user. Passwords are stored as scrypt hashes and no response includes them. Each deploy restores `db.json`.
 
 ## Project Structure
 
