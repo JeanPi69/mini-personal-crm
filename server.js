@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const jsonServer = require('json-server');
 const jwt = require('jsonwebtoken');
+const { promisify } = require('util');
 const server = jsonServer.create();
 const router = jsonServer.router('db.json');
 const middlewares = jsonServer.defaults();
@@ -15,23 +16,48 @@ const PORT = process.env.PORT || 3000;
 // Without HOST it listens on every interface; the deploy sets 127.0.0.1 so only nginx reaches it.
 const HOST = process.env.HOST;
 
+// Passwords are stored as "scrypt$<salt>$<hash>", never as plain text.
+const scrypt = promisify(crypto.scrypt);
+
+async function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = await scrypt(password, salt, 32);
+  return `scrypt$${salt}$${hash.toString('hex')}`;
+}
+
+async function verifyPassword(password, stored) {
+  if (typeof stored !== 'string') return false;
+  const [scheme, salt, hash] = stored.split('$');
+  if (scheme !== 'scrypt' || !salt || !hash) return false;
+  const expected = Buffer.from(hash, 'hex');
+  return crypto.timingSafeEqual(await scrypt(password, salt, expected.length), expected);
+}
+
+function withoutPasswords(data) {
+  if (Array.isArray(data)) return data.map(withoutPasswords);
+  if (!data || typeof data !== 'object') return data;
+  return Object.fromEntries(
+    Object.entries(data)
+      .filter(([key]) => key !== 'password')
+      .map(([key, value]) => [key, withoutPasswords(value)])
+  );
+}
+
 server.use(middlewares);
 server.use(jsonServer.bodyParser);
 
 // AUTH ENDPOINT — POST /api/auth/login
-server.post('/api/auth/login', (req, res) => {
+server.post('/api/auth/login', async (req, res) => {
   const { email, password } = req.body;
 
-  if (!email || !password) {
+  if (!email || !password || typeof password !== 'string') {
     return res.status(400).json({ message: 'Email and password are required.' });
   }
 
   const db = router.db.getState();
-  const user = db.users.find(
-    (u) => u.email === email && u.password === password
-  );
+  const user = db.users.find((u) => u.email === email);
 
-  if (!user) {
+  if (!user || !(await verifyPassword(password, user.password))) {
     return res.status(401).json({ message: 'Invalid email or password.' });
   }
 
@@ -70,31 +96,71 @@ server.use('/api', (req, res, next) => {
   }
 });
 
-// ROLE-BASED ACCESS: only admins can manage /api/users
-server.use('/api/users', (req, res, next) => {
-  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
-    if (!req.user || req.user.role !== 'admin') {
-      return res.status(403).json({ message: 'Admin access required.' });
-    }
+// USERS: only admins can manage them, and the public demo users cannot be changed or
+// deleted. The path is decoded here so an encoded one (/%75sers) gets the same checks,
+// and any method that is not read-only counts as a write because json-server also
+// accepts X-HTTP-Method-Override.
+const READ_METHODS = ['GET', 'HEAD', 'OPTIONS'];
+// Other filters, searches and sorts could reveal the stored hashes bit by bit.
+const USER_QUERY_PARAMS = ['id', 'name', 'email', 'role', '_page', '_limit'];
+
+server.use('/api', async (req, res, next) => {
+  let segments;
+  try {
+    segments = req.path.split('/').filter(Boolean).map(decodeURIComponent);
+  } catch {
+    return res.status(400).json({ message: 'Invalid path.' });
+  }
+  const [resource, id, nested] = segments;
+
+  // json-server re-routes decoded segments, so "users%2F" would skip the checks below.
+  // It would also return the whole database at /db and create users under another resource.
+  if (
+    segments.some((segment) => !/^[\w-]+$/.test(segment)) ||
+    resource?.toLowerCase() === 'db' ||
+    nested?.toLowerCase() === 'users'
+  ) {
+    return res.status(404).json({});
+  }
+  if (resource?.toLowerCase() !== 'users') {
+    return next();
+  }
+
+  if (Object.keys(req.query).some((key) => !USER_QUERY_PARAMS.includes(key))) {
+    return res.status(400).json({ message: 'Unsupported query.' });
+  }
+  if (READ_METHODS.includes(req.method)) {
+    return next();
+  }
+
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ message: 'Admin access required.' });
+  }
+
+  const current = router.db.getState().users.find((u) => String(u.id) === id);
+  if (current?.isProtected) {
+    return res.status(403).json({ message: 'Demo users cannot be changed or deleted.' });
+  }
+
+  const body = req.body ?? {};
+  if (Array.isArray(body) || (body.password && typeof body.password !== 'string')) {
+    return res.status(400).json({ message: 'Invalid user data.' });
+  }
+  delete body.isProtected;
+  if (body.password) {
+    body.password = await hashPassword(body.password);
+  } else if (current) {
+    // A blank or missing password on edit keeps the current one.
+    body.password = current.password;
+  } else {
+    delete body.password;
   }
   next();
 });
 
-// Strip passwords from user responses
+// Strip passwords from every response, including embedded users
 router.render = (req, res) => {
-  const data = res.locals.data;
-  if (req.path.startsWith('/users')) {
-    if (Array.isArray(data)) {
-      res.jsonp(data.map(({ password: _pw, ...u }) => u));
-    } else if (data && typeof data === 'object') {
-      const { password: _pw, ...safeUser } = data;
-      res.jsonp(safeUser);
-    } else {
-      res.jsonp(data);
-    }
-  } else {
-    res.jsonp(data);
-  }
+  res.jsonp(withoutPasswords(res.locals.data));
 };
 
 // Workaround: json-server's getRemovable crashes when a document has a null

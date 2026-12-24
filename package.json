@@ -8,6 +8,7 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "server": "node server.js",
+    "test:server": "node --test server.test.js",
     "dev": "concurrently \"node server.js\" \"ng serve --configuration development\""
   },
   "prettier": {
